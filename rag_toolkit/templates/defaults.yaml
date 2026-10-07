@@ -1,0 +1,40 @@
+# Global fallback config for rag-toolkit.
+# Lowest precedence except for the hardcoded defaults in config.py.
+# Per-project rag.yaml overrides anything set here.
+#
+# Changing a value here changes how NEW indexes are built. Existing indexes are
+# protected: meta.json records what they were built with and `rag query`
+# hard-fails on a mismatch rather than returning quietly wrong results.
+
+embedding:
+  # auto tries ollama, then falls back to local. Set either name explicitly to
+  # disable the fallback and fail loudly instead.
+  provider: auto
+  ollama:
+    model: nomic-embed-text
+    url: http://localhost:11434
+    # nomic is trained with asymmetric prefixes. Dropping them costs ranking
+    # quality silently, with no error anywhere.
+    prefixes:
+      document: "search_document: "
+      query: "search_query: "
+  local:
+    model: BAAI/bge-small-en-v1.5
+
+chunking:
+  strategy: recursive
+  size: 400
+  unit: tokens
+  overlap: 0
+
+retrieval:
+  top_k: 5
+  # Drop hits below this cosine score. 0 disables the floor.
+  # Dense search always returns nearest neighbours, so without a floor
+  # an unrelated query still gets answers. Tune per corpus.
+  min_score: 0.0
+
+crawl:
+  respect_gitignore: true
+  follow_symlinks: false
+  max_file_mb: 50

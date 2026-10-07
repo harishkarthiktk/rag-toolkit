@@ -1,0 +1,49 @@
+# rag-toolkit project config. Written by `rag init`.
+# Everything this project's index needs lives here and in ./.rag/.
+
+name: {name}
+
+sources:
+  - path: .
+    # depth: 0 indexes only files directly in `path`.
+    # depth: N descends N directory levels below `path`.
+    depth: 3
+    include: ["*.md", "*.txt"]
+    exclude: ["**/.rag/**", "**/node_modules/**", "**/.venv/**"]
+    chunker: auto
+
+embedding:
+  # auto tries ollama, then falls back to local. Set either name explicitly to
+  # disable the fallback and fail loudly instead.
+  provider: auto
+  ollama:
+    model: nomic-embed-text
+    url: http://localhost:11434
+    # nomic is trained with asymmetric prefixes. Dropping them costs ranking
+    # quality silently, with no error anywhere.
+    prefixes:
+      document: "search_document: "
+      query: "search_query: "
+  local:
+    model: BAAI/bge-small-en-v1.5
+
+chunking:
+  strategy: recursive
+  size: 400
+  unit: tokens
+  overlap: 0
+
+index:
+  path: ./.rag
+
+retrieval:
+  top_k: 5
+  # Drop hits below this cosine score. 0 disables the floor.
+  # Dense search always returns nearest neighbours, so without a floor
+  # an unrelated query still gets answers. Tune per corpus.
+  min_score: 0.0
+
+crawl:
+  respect_gitignore: true
+  follow_symlinks: false
+  max_file_mb: 50

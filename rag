@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Entry point. Resolves its own real path first, so invoking through the
+# ~/.rag-toolkit symlink finds the venv in the actual repo.
+set -euo pipefail
+
+SELF="${BASH_SOURCE[0]}"
+while [ -L "$SELF" ]; do
+  TARGET="$(readlink "$SELF")"
+  case "$TARGET" in
+    /*) SELF="$TARGET" ;;
+    *)  SELF="$(dirname "$SELF")/$TARGET" ;;
+  esac
+done
+REPO="$(cd "$(dirname "$SELF")" && pwd -P)"
+
+if [ ! -x "$REPO/.venv/bin/python" ]; then
+  echo "rag: venv missing. Run $REPO/setup.sh first." >&2
+  exit 1
+fi
+
+# One weight cache shared by every project.
+export HF_HOME="${HF_HOME:-$HOME/.cache/rag-toolkit}"
+# Quiet the tokenizers fork warning; we never fork after loading.
+export TOKENIZERS_PARALLELISM="${TOKENIZERS_PARALLELISM:-false}"
+# Keep stderr usable: progress bars and hub chatter drown real warnings.
+export HF_HUB_DISABLE_PROGRESS_BARS="${HF_HUB_DISABLE_PROGRESS_BARS:-1}"
+export TRANSFORMERS_VERBOSITY="${TRANSFORMERS_VERBOSITY:-error}"
+export HF_HUB_DISABLE_TELEMETRY=1
+export HF_HUB_DISABLE_IMPLICIT_TOKEN=1
+
+# Read-only commands can never need a model that is not already cached: the
+# index exists, and meta.json pins which model built it. Running them offline
+# keeps stderr clean (the hub client prints an unauthenticated-requests notice
+# from a native extension that no Python log filter can reach) and avoids a
+# pointless network round trip. `index` and `setup` stay online so a first run,
+# or a model change, can still download.
+if [ -z "${HF_HUB_OFFLINE:-}" ]; then
+  case "${1:-}" in
+    query|status|verify|list|clear) export HF_HUB_OFFLINE=1 ;;
+  esac
+fi
+
+exec "$REPO/.venv/bin/python" "$REPO/rag.py" "$@"
