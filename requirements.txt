@@ -4,3 +4,4 @@ txtai==9.1.0
 pyyaml==6.0.2
 pymupdf==1.24.14
 beautifulsoup4==4.12.3
+tqdm>=4.66.0
