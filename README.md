@@ -69,6 +69,7 @@ deleting `.venv`.
 ```bash
 cd ~/my-project
 rag init                      # write rag.yaml, add .rag/ to .gitignore
+rag init --add-instructions   # also write rag guidance into CLAUDE.md / AGENTS.md
 $EDITOR rag.yaml              # set sources.include
 rag index                     # build
 rag query "what did we decide about pricing"
@@ -77,6 +78,7 @@ rag query "what did we decide about pricing"
 | Command | Does |
 |---|---|
 | `rag init` | scaffold `rag.yaml`, patch `.gitignore` |
+| `rag init --add-instructions` | write a condensed rag guide into the project's `CLAUDE.md` and/or `AGENTS.md`. Creates `AGENTS.md` if neither exists. Re-runs replace only the `<!-- rag:begin -->` / `<!-- rag:end -->` block; everything else in those files is left alone |
 | `rag index [--full] [--dry-run]` | build or update. `--dry-run` shows the plan |
 | `rag query TEXT [-k N]` | retrieve. See flags below |
 | `rag status` | model, chunk count, staleness |
@@ -310,6 +312,14 @@ symlink. Start a new session to pick up changes.
 
 For agents other than Claude Code, `skills/AGENTS.md` is a portable condensed
 version. Nothing auto-discovers it, so point your tool at it explicitly.
+
+To make a project's own agents aware of rag without installing skills, run
+`rag init --add-instructions` in the project. It writes the same guidance into
+the project's `CLAUDE.md` and/or `AGENTS.md` between marker lines. Anything you
+write outside those markers is preserved. Marker lines inside a fenced code
+block in your own text are treated as real markers. Re-run the command after
+moving the repo only if the guidance text itself changed; the command path it
+writes (`~/.rag-toolkit/rag`) does not depend on where the repo lives.
 
 ## Design notes
 
