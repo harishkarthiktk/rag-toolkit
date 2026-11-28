@@ -47,6 +47,23 @@ It deliberately ignores whatever `python` currently resolves to: torch wheels
 are not reliably published for the newest CPython, and inheriting a 3.14
 interpreter produces a venv that cannot install the dependencies.
 
+### How the Python version is enforced
+
+The interpreter is chosen once, at setup time. `setup.sh` bakes it into
+`.venv` (check with `cat .venv/pyvenv.cfg`). After that:
+
+- `rag` runs `.venv/bin/python` directly. It only checks that the venv exists.
+  It never checks the Python version and never calls `python3.12` itself.
+- Rebuilding `.venv` with a different interpreter changes the version `rag`
+  uses, with no warning.
+- The fallback path in `setup.sh` accepts `python3.10` when `python3.12` is
+  missing. The setup comment says "pinned to 3.12", so the two disagree. Both
+  versions are in the supported 3.10-3.12 range.
+
+If you run `setup.sh` successfully, `rag` uses the 3.12 venv and needs no
+further setup. Re-run `setup.sh` after moving or copying the repo, or after
+deleting `.venv`.
+
 ## Use
 
 ```bash
@@ -71,6 +88,8 @@ rag query "what did we decide about pricing"
 `--source PATH`, `--min-score F`.
 
 `--project PATH` works on every command and defaults to the current directory.
+
+`rag index` prints a line per stage (scan, provider, tokenizer, model load) and shows a file-level progress bar on stderr. The model load can take a while on first run. The bar uses `tqdm`, listed in `requirements.txt`; without it the index still runs with plain output.
 
 ## Config
 
@@ -330,6 +349,10 @@ a project's documents and would want revisiting past roughly a million chunks.
 | `verify` fails only on PDF | pymupdf upgraded since indexing | `rag index --full` |
 | `setup.sh` cannot find Python | no 3.10-3.12 available | `brew install uv` |
 | `OMP: Error #15` | duplicate OpenMP runtimes | re-run `./setup.sh` |
+| `rag: venv missing` | `.venv` deleted, or repo moved after setup | re-run `./setup.sh` |
+| `rag` fails right after copying the repo | `.venv/bin/python` symlink points to the old path | delete `.venv`, re-run `./setup.sh` |
+| `setup.sh` ends before `setup: done.` | a dependency install step failed (`set -e`) | read the error above it, fix, re-run |
+| First `index` or `setup` hangs or fails offline | embedding model must download on first use | run once online; later `query`/`status` run offline from the cache |
 | Slow first query | model download plus load | subsequent runs reuse it; `provider: ollama` avoids the weight download |
 
 ## Not included
