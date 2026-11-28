@@ -68,8 +68,9 @@ def run(args) -> int:
     k = args.k or cfg.top_k
     doc_types = _doc_types(args.doc_types)
     min_score = args.min_score if args.min_score is not None else cfg.min_score
+    dedup = cfg.dedup_threshold if cfg.dedup else 0.0
     hits = store.search(args.text, k, doc_types=doc_types,
-                        source=args.source, min_score=min_score)
+                        source=args.source, min_score=min_score, dedup=dedup)
     stale = pipeline.stale_files(cfg, stored.get("indexed_at", ""))
 
     if args.json:
@@ -101,6 +102,9 @@ def run(args) -> int:
               f"{store.count()} chunks, k={k}, min_score={min_score}")
         if doc_types or args.source:
             print(f"filters    type={doc_types or '-'} source={args.source or '-'}")
+        collapsed = sum(len(h.duplicates) for h in hits)
+        print(f"dedup      {('on at ' + str(dedup)) if dedup else 'off'}, "
+              f"{collapsed} hit(s) collapsed")
         print()
 
     for rank, hit in enumerate(hits, start=1):

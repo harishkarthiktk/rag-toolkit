@@ -36,6 +36,8 @@ index:
 
 retrieval:
   top_k: 5
+  dedup: true
+  dedup_threshold: 0.95
 
 crawl:
   respect_gitignore: true

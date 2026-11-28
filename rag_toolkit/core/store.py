@@ -40,6 +40,7 @@ import contextlib
 import json
 from pathlib import Path
 
+from . import dedup as dedup_mod
 from .models import Chunk, Citation
 
 BACKEND = "numpy"
@@ -158,7 +159,8 @@ class Store:
     def search(self, text: str, limit: int,
                doc_types: list[str] | None = None,
                source: str | None = None,
-               min_score: float = 0.0) -> list[Citation]:
+               min_score: float = 0.0,
+               dedup: float = 0.0) -> list[Citation]:
         emb = self.open()
         select = ", ".join(["id", "text", "score"] + FIELDS)
         where = [f"similar('{_escape(text)}')"]
@@ -173,19 +175,50 @@ class Store:
         # top simply vanishes: asking for 5 vtt hits can return 0 while asking
         # for 20 returns 7. Over-fetch when filtering, then trim.
         fetch = int(limit)
-        if doc_types or source:
+        if doc_types or source or dedup > 0:
             fetch = max(fetch * OVERFETCH, MIN_OVERFETCH)
 
         sql = f"select {select} from txtai where {' and '.join(where)} limit {fetch}"
         with _mode(self.provider, "query"):
             rows = emb.search(sql)
-        hits = [_citation(row) for row in rows][:int(limit)]
+        hits = [_citation(row) for row in rows]
+        # Suppress across the whole over-fetched candidate set, before trimming.
+        # Trimming first would discard the candidates that make the over-fetch
+        # worth doing.
+        if dedup > 0 and hits:
+            hits = dedup_mod.suppress(
+                hits, self.vectors([h.chunk_id for h in hits]), dedup)
+        hits = hits[:int(limit)]
         # Dense retrieval always returns the nearest neighbours, however far
         # away they are. A floor is the only way "no relevant match" can be
         # distinguished from "here is the least-bad chunk in the corpus".
         if min_score > 0:
             hits = [h for h in hits if h.score >= min_score]
         return hits
+
+    def vectors(self, chunk_ids: list[str]) -> dict:
+        """chunk_id -> its stored unit-norm vector.
+
+        Reaches into txtai internals (`database.ids`, `ann.backend`), which is
+        exactly why it lives in this module and nowhere else. Ids that cannot be
+        resolved are simply absent: the caller treats a missing vector as "keep
+        this hit", so a change in those internals degrades to today's behaviour
+        instead of dropping results.
+        """
+        if not chunk_ids:
+            return {}
+        import numpy as np
+
+        emb = self.open()
+        backend = getattr(getattr(emb, "ann", None), "backend", None)
+        if backend is None:
+            return {}
+        matrix = np.asarray(backend)
+        out = {}
+        for indexid, uid in emb.database.ids(list(chunk_ids)):
+            if 0 <= indexid < len(matrix):
+                out[uid] = matrix[indexid]
+        return out
 
     def get(self, chunk_id: str) -> dict | None:
         select = ", ".join(["id", "text"] + FIELDS)

@@ -83,6 +83,13 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("status", help="model, chunk count, staleness")
     _add_project(p)
 
+    p = sub.add_parser("eval", help="score retrieval against a golden set of queries")
+    _add_project(p)
+    p.add_argument("--queries", default=None, metavar="PATH",
+                   help=f"golden set, JSON lines (default: ./rag-eval.jsonl)")
+    p.add_argument("-k", type=int, default=None, help="hits per query (default: config top_k)")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+
     p = sub.add_parser("verify", help="check stored citations still point at the right text")
     _add_project(p)
     p.add_argument("--all", action="store_true", help="every chunk, not a sample")
@@ -109,6 +116,9 @@ def dispatch(args) -> int:
     if args.command == "status":
         from rag_toolkit.commands import status
         return status.run(args)
+    if args.command == "eval":
+        from rag_toolkit.commands import eval as eval_cmd
+        return eval_cmd.run(args)
     if args.command == "verify":
         from rag_toolkit.commands import verify
         return verify.run(args)

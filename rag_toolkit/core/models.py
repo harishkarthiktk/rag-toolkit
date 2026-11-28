@@ -56,6 +56,8 @@ class Citation:
     text: str
     display: str
     locator: dict
+    # Near-identical hits this one displaced. Reported, never silently dropped.
+    duplicates: list = field(default_factory=list)
 
 
 def make_chunk_id(file_sha256: str, ordinal: int) -> str:

@@ -49,7 +49,10 @@ HARDCODED = {
     },
     "chunking": {"strategy": "recursive", "size": 400, "unit": "tokens", "overlap": 0, "min_size": 0},
     "index": {"path": "./.rag"},
-    "retrieval": {"top_k": 5, "min_score": 0.0},
+    # dedup collapses near-identical hits so the top-k is not spent on
+    # restatements of one point. 0.95 is deliberately conservative, and the
+    # collapsed locations are reported rather than hidden.
+    "retrieval": {"top_k": 5, "min_score": 0.0, "dedup": True, "dedup_threshold": 0.95},
     "crawl": {"respect_gitignore": True, "follow_symlinks": False, "max_file_mb": 50},
 }
 
@@ -65,6 +68,8 @@ ENV_MAP = {
     "RAG_CHUNK_MIN_SIZE": "chunking.min_size",
     "RAG_CHUNK_STRATEGY": "chunking.strategy",
     "RAG_TOP_K": "retrieval.top_k",
+    "RAG_DEDUP": "retrieval.dedup",
+    "RAG_DEDUP_THRESHOLD": "retrieval.dedup_threshold",
     "RAG_MIN_SCORE": "retrieval.min_score",
     "RAG_INDEX_PATH": "index.path",
 }
@@ -97,6 +102,8 @@ class Config:
     index_path: Path
     top_k: int
     min_score: float
+    dedup: bool
+    dedup_threshold: float
     respect_gitignore: bool
     follow_symlinks: bool
     max_file_mb: int
@@ -113,6 +120,13 @@ class Config:
     @property
     def store_path(self) -> Path:
         return self.index_path / "index"
+
+
+def _as_bool(value) -> bool:
+    """Env vars arrive as strings, where plain bool("false") is True."""
+    if isinstance(value, str):
+        return value.strip().lower() not in ("", "0", "false", "no", "off")
+    return bool(value)
 
 
 def _deep_merge(base: dict, over: dict) -> dict:
@@ -192,6 +206,8 @@ def load(project: Path, overrides: dict | None = None, require: bool = True) -> 
         index_path=index_path,
         top_k=int(merged["retrieval"]["top_k"]),
         min_score=float(merged["retrieval"].get("min_score", 0.0) or 0.0),
+        dedup=_as_bool(merged["retrieval"].get("dedup", True)),
+        dedup_threshold=float(merged["retrieval"].get("dedup_threshold", 0.95)),
         respect_gitignore=bool(merged["crawl"]["respect_gitignore"]),
         follow_symlinks=bool(merged["crawl"]["follow_symlinks"]),
         max_file_mb=int(merged["crawl"]["max_file_mb"]),

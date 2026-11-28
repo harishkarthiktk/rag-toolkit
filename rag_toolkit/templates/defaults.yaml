@@ -33,6 +33,10 @@ retrieval:
   # Dense search always returns nearest neighbours, so without a floor
   # an unrelated query still gets answers. Tune per corpus.
   min_score: 0.0
+  # Collapse near-identical hits, so a document that restates one point
+  # cannot fill the whole top-k. Collapsed locations are still reported.
+  dedup: true
+  dedup_threshold: 0.95
 
 crawl:
   respect_gitignore: true

@@ -44,7 +44,14 @@ def _short(stamp: str) -> str:
 def human(c: Citation, rank: int, width: int = 88) -> str:
     head = f"[{rank}] {display(c)}   ({c.score:.3f})"
     body = "\n".join("    " + ln for ln in _wrap(c.text, width - 4))
-    return f"{head}\n{body}"
+    out = f"{head}\n{body}"
+    if c.duplicates:
+        # Name the suppressed locations. A collapsed hit that vanished without
+        # trace would look like the corpus simply lacks it.
+        where = ", ".join(display(d) for d in c.duplicates[:3])
+        more = f" and {len(c.duplicates) - 3} more" if len(c.duplicates) > 3 else ""
+        out += f"\n    +{len(c.duplicates)} near-identical: {where}{more}"
+    return out
 
 
 def context(c: Citation, rank: int) -> str:
@@ -61,6 +68,9 @@ def as_dict(c: Citation) -> dict:
         "text": c.text,
         "display": display(c),
         "locator": c.locator,
+        "duplicates": [{"chunk_id": d.chunk_id,
+                        "source_path": d.source_path,
+                        "display": display(d)} for d in c.duplicates],
     }
 
 
