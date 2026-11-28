@@ -6,6 +6,7 @@ from pathlib import Path
 
 from ..config import TEMPLATES, project_config_path
 from ..errors import OK, RagError
+from .instructions import run_for_project
 
 GITIGNORE_ENTRY = ".rag/"
 
@@ -45,6 +46,8 @@ def run(args) -> int:
         print(f"wrote {cfg_file}")
 
     print(f".gitignore: {patch_gitignore(project)}")
+    if args.add_instructions:
+        run_for_project(project)
     print()
     print("next: edit sources.include in rag.yaml, then run: rag index")
     return OK

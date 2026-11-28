@@ -58,6 +58,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("init", help="scaffold rag.yaml and patch .gitignore")
     _add_project(p)
     p.add_argument("--force", action="store_true", help="overwrite existing rag.yaml")
+    p.add_argument("--add-instructions", action="store_true",
+                   help="write rag usage guidance into CLAUDE.md / AGENTS.md (marker block)")
 
     p = sub.add_parser("index", help="build or update the index")
     _add_project(p)
