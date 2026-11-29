@@ -79,17 +79,20 @@ rag query "what did we decide about pricing"
 |---|---|
 | `rag init` | scaffold `rag.yaml`, patch `.gitignore` |
 | `rag init --add-instructions` | write a condensed rag guide into the project's `CLAUDE.md` and/or `AGENTS.md`. Creates `AGENTS.md` if neither exists. Re-runs replace only the `<!-- rag:begin -->` / `<!-- rag:end -->` block; everything else in those files is left alone |
+| `rag init --force` | overwrite an existing `rag.yaml` with the template |
 | `rag index [--full] [--dry-run]` | build or update. `--dry-run` shows the plan |
 | `rag query TEXT [-k N]` | retrieve. See flags below |
+| `rag eval [--queries PATH] [-k N] [--json]` | score retrieval against a golden set. See below |
 | `rag status` | model, chunk count, staleness |
 | `rag verify [--all]` | re-check that citations still point at the right text |
 | `rag clear [--yes]` | delete this project's index |
 | `rag list` | every project with an index |
 
-`query` flags: `--json`, `--format context`, `--explain`, `--type md,vtt`,
+`query` flags: `--json`, `--format context`, `--explain`, `--type markdown,vtt`,
 `--source PATH`, `--min-score F`.
 
-`--project PATH` works on every command and defaults to the current directory.
+`--project PATH` works on every command except `list` and defaults to the current
+directory. `rag --help` prints every command with its flags.
 
 `rag index` prints a line per stage (scan, provider, tokenizer, model load) and shows a file-level progress bar on stderr. The model load can take a while on first run. The bar uses `tqdm`, listed in `requirements.txt`; without it the index still runs with plain output.
 
@@ -194,6 +197,21 @@ Two caveats worth knowing:
 - **VTT merges cues before chunking.** A transcript with one short line per cue
   would otherwise produce useless six-word chunks. The merge thresholds are
   tuned by spec, not against a large real transcript; run `rag verify` on yours.
+
+## `rag eval`
+
+Scores retrieval against a hand-written golden set, so a tuning change becomes a
+number you can compare across runs. No LLM and no network.
+
+The set lives in `./rag-eval.jsonl` (override with `--queries PATH`), one JSON
+object per line. `expect` is a snippet, or a list of snippets, that a hit must
+contain:
+
+```json
+{"query": "how are citations verified", "expect": "normalized containment"}
+```
+
+It reports hit@k, recall@k, MRR and nDCG@k, then lists the queries that missed.
 
 ## `rag verify`
 

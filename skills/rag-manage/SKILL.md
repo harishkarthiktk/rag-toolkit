@@ -39,6 +39,9 @@ cd <project>
 ~/.rag-toolkit/rag index
 ```
 
+`init --add-instructions` also writes rag guidance into `CLAUDE.md` /
+`AGENTS.md`. `init --force` overwrites an existing `rag.yaml`, so confirm first.
+
 **Always edit `rag.yaml` before the first index, and always `--dry-run`
 first.** `init` defaults `include` to `["*.md", "*.txt"]`, which is rarely what
 the project needs.
@@ -109,7 +112,11 @@ keep working. Fix with a plain `rag index`.
 ~/.rag-toolkit/rag list       # every project with an index
 ~/.rag-toolkit/rag verify     # do citations still resolve
 ~/.rag-toolkit/rag verify --all
+~/.rag-toolkit/rag eval       # score retrieval against ./rag-eval.jsonl
 ```
+
+`eval` takes `--queries PATH`, `-k N` and `--json`. The golden set holds one
+`{"query": "...", "expect": "snippet"}` object per line; `expect` may be a list.
 
 **`verify` is the important one.** It re-opens the source files and checks that
 each stored citation still points at the text it claims. Run it after upgrading
@@ -186,7 +193,7 @@ Config precedence, highest first: CLI flags, `RAG_*` env vars,
 | Index empty, files clearly exist | files are gitignored | `crawl.respect_gitignore: false` |
 | Exit 4 on every query | config drifted | `rag index --full` |
 | `verify` fails only on PDF | parser upgraded since indexing | `rag index --full` |
-| `unknown doc type` | `--type` needs a real value | one of `text markdown vtt pdf html code` |
+| `unknown doc type` | `--type` needs a real value | one or more of `text markdown vtt pdf html code`, comma-separated |
 | Queries return irrelevant rows | no score floor | set `retrieval.min_score` |
 | `OMP: Error #15` | duplicate OpenMP runtimes | re-run `./setup.sh` |
 | `setup.sh` finds no Python | no 3.10-3.12 present | `brew install uv` |

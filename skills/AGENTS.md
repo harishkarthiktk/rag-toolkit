@@ -37,7 +37,7 @@ non-interactive shells.
 | `--json` | stable machine-readable schema |
 | `--format context` | prompt-ready block of citation headers plus text |
 | `-k N` | number of hits |
-| `--type T` | exactly one of `text markdown vtt pdf html code` |
+| `--type T` | one or more of `text markdown vtt pdf html code`, comma-separated |
 | `--source PATH` | substring match on source path |
 | `--explain` | scores, chunk ids, resolved config |
 | `--min-score F` | drop hits below this score |
@@ -98,11 +98,14 @@ error strings. Semantic search is the wrong tool for `find parseConfig`.
 
 ```bash
 ~/.rag-toolkit/rag init              # scaffold rag.yaml, patch .gitignore
+~/.rag-toolkit/rag init --force      # overwrite rag.yaml. Confirm first
+~/.rag-toolkit/rag init --add-instructions  # write rag guidance into CLAUDE.md / AGENTS.md
 ~/.rag-toolkit/rag index --dry-run   # show the file list, touch nothing
 ~/.rag-toolkit/rag index             # incremental, cheap, safe
 ~/.rag-toolkit/rag index --full      # required after any guarded config change
 ~/.rag-toolkit/rag status            # model, chunks, staleness
 ~/.rag-toolkit/rag verify [--all]    # do citations still resolve
+~/.rag-toolkit/rag eval [--queries PATH] [-k N] [--json]  # score against rag-eval.jsonl
 ~/.rag-toolkit/rag list              # projects with an index
 ~/.rag-toolkit/rag clear [--yes]     # delete this project's index. Confirm first
 ```

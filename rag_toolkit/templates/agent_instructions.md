@@ -24,7 +24,7 @@ Invoke it with the absolute path:
 | `--json` | stable machine-readable output; prefer this |
 | `--format context` | prompt-ready block of citation headers plus text |
 | `-k N` | number of hits |
-| `--type T` | one of `text markdown vtt pdf html code` |
+| `--type T` | one or more of `text markdown vtt pdf html code`, comma-separated |
 | `--source PATH` | substring match on source path |
 | `--min-score F` | drop hits below this score |
 | `--explain` | scores, chunk ids, resolved config |
@@ -60,11 +60,16 @@ Retry at most once per branch.
 
 ```bash
 ~/.rag-toolkit/rag init              # scaffold rag.yaml and patch .gitignore
+~/.rag-toolkit/rag init --force      # overwrite rag.yaml; confirm first
+~/.rag-toolkit/rag init --add-instructions  # refresh this guidance block
 ~/.rag-toolkit/rag index --dry-run   # list files that would be indexed; changes nothing
 ~/.rag-toolkit/rag index             # incremental update
 ~/.rag-toolkit/rag index --full      # full rebuild; needed after a guarded config change
 ~/.rag-toolkit/rag status            # model, chunk count, staleness
 ~/.rag-toolkit/rag verify            # check that stored citations still resolve
+~/.rag-toolkit/rag verify --all      # check every chunk, not a sample
+~/.rag-toolkit/rag eval              # score retrieval against ./rag-eval.jsonl (--queries PATH, -k N, --json)
+~/.rag-toolkit/rag list              # projects with an index
 ~/.rag-toolkit/rag clear --yes       # delete this project's index; confirm first
 ```
 

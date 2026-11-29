@@ -28,7 +28,7 @@ Useful flags:
 | `--json` | anything you parse. Stable schema |
 | `--format context` | prompt-ready block when feeding passages into your own reasoning |
 | `-k N` | more hits. Widen to 10 before concluding something is absent |
-| `--type T` | one of exactly: `text markdown vtt pdf html code` |
+| `--type T` | one or more of `text markdown vtt pdf html code`, comma-separated |
 | `--source PATH` | substring match on the source path |
 | `--explain` | scores, chunk ids, resolved config. Use when results look wrong |
 | `--project PATH` | defaults to cwd |
