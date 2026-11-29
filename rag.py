@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+import textwrap
 import warnings
 def _quiet():
     """Keep stderr meaningful.
@@ -46,30 +47,91 @@ def _add_project(p):
                    help="project root (default: cwd)")
 
 
+COMMAND_GROUPS = (
+    ("Setup", ("init", "index")),
+    ("Retrieval", ("query", "eval")),
+    ("Maintenance", ("status", "verify", "clear", "list")),
+)
+
+HELP_WIDTH = 80
+FLAG_COLUMN = 24
+
+
+def _command(sub, name: str, summary: str, *, project: bool = True) -> argparse.ArgumentParser:
+    p = sub.add_parser(name, help=summary, description=summary)
+    if project:
+        _add_project(p)
+    return p
+
+
+def _invocation(action: argparse.Action) -> str:
+    """'--force', '-k N', '--format {human,context}'."""
+    flags = ", ".join(action.option_strings)
+    if action.nargs == 0:
+        return flags
+    if action.choices:
+        value = "{" + ",".join(map(str, action.choices)) + "}"
+    else:
+        value = action.metavar or action.dest.upper()
+    return f"{flags} {value}"
+
+
+def _row(label: str, text: str, indent: int, column: int) -> list[str]:
+    """Two-column row. A label too wide for its column gets its own line."""
+    first = " " * indent + label
+    rest = " " * column
+    lead = first.ljust(column) if len(first) < column else rest
+    lines = textwrap.wrap(text, width=HELP_WIDTH, initial_indent=lead,
+                          subsequent_indent=rest, break_on_hyphens=False)
+    return lines if len(first) < column else [first, *lines]
+
+
+def _command_block(name: str, p: argparse.ArgumentParser) -> list[str]:
+    positionals = [a for a in p._actions if not a.option_strings]
+    options = [a for a in p._actions
+               if a.option_strings and a.dest not in ("help", "project")]
+    head = " ".join([name, *(a.metavar or a.dest.upper() for a in positionals)])
+    lines = _row(head, p.description, 2, 14)
+    for action in options:
+        lines += _row(_invocation(action), action.help or "", 6, 6 + FLAG_COLUMN)
+    return lines
+
+
+def render_help(commands: dict[str, argparse.ArgumentParser]) -> str:
+    grouped = {n for _, names in COMMAND_GROUPS for n in names}
+    # A new command left out of COMMAND_GROUPS must fail loudly, not vanish.
+    if grouped != set(commands):
+        raise RuntimeError(f"COMMAND_GROUPS out of sync: {grouped ^ set(commands)}")
+
+    lines = ["usage: rag [-h] COMMAND ...", "", __doc__.split("\n\n")[1]]
+    for title, names in COMMAND_GROUPS:
+        lines += ["", f"{title}:"]
+        for name in names:
+            lines += _command_block(name, commands[name])
+    without = ", ".join(n for n, p in commands.items()
+                        if not any(a.dest == "project" for a in p._actions))
+    lines += ["", f"--project PATH  project root (default: cwd); all commands except {without}",
+              "rag COMMAND --help  help for one command", "", EPILOG.rstrip()]
+    return "\n".join(lines) + "\n"
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="rag",
-        description=__doc__.split("\n\n")[1],
-        epilog=EPILOG,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
+    parser = argparse.ArgumentParser(prog="rag")
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
 
-    p = sub.add_parser("init", help="scaffold rag.yaml and patch .gitignore")
-    _add_project(p)
+    p = _command(sub, "init", "scaffold rag.yaml and patch .gitignore")
     p.add_argument("--force", action="store_true", help="overwrite existing rag.yaml")
     p.add_argument("--add-instructions", action="store_true",
                    help="write rag usage guidance into CLAUDE.md / AGENTS.md (marker block)")
 
-    p = sub.add_parser("index", help="build or update the index")
-    _add_project(p)
+    p = _command(sub, "index", "build or update the index")
     p.add_argument("--full", action="store_true", help="rebuild from scratch, ignore the manifest")
     p.add_argument("--dry-run", action="store_true", help="show what would change, touch nothing")
 
-    p = sub.add_parser("query", help="dense semantic retrieval; returns text plus citations")
-    p.add_argument("text", help="the query")
-    _add_project(p)
-    p.add_argument("-k", type=int, default=None, help="number of hits (default: config top_k)")
+    p = _command(sub, "query", "dense semantic retrieval; returns text plus citations")
+    p.add_argument("text", metavar="TEXT", help="the query")
+    p.add_argument("-k", type=int, default=None, metavar="N",
+                   help="number of hits (default: config top_k)")
     p.add_argument("--json", action="store_true", help="machine-readable output, stable schema")
     p.add_argument("--format", choices=["human", "context"], default="human",
                    help="context = prompt-ready block for an LLM")
@@ -82,26 +144,25 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--source", default=None, metavar="PATH",
                    help="restrict to source paths containing this substring")
 
-    p = sub.add_parser("status", help="model, chunk count, staleness")
-    _add_project(p)
-
-    p = sub.add_parser("eval", help="score retrieval against a golden set of queries")
-    _add_project(p)
+    p = _command(sub, "eval", "score retrieval against a golden set of queries")
     p.add_argument("--queries", default=None, metavar="PATH",
-                   help=f"golden set, JSON lines (default: ./rag-eval.jsonl)")
-    p.add_argument("-k", type=int, default=None, help="hits per query (default: config top_k)")
+                   help="golden set, JSON lines (default: ./rag-eval.jsonl)")
+    p.add_argument("-k", type=int, default=None, metavar="N",
+                   help="hits per query (default: config top_k)")
     p.add_argument("--json", action="store_true", help="machine-readable output")
 
-    p = sub.add_parser("verify", help="check stored citations still point at the right text")
-    _add_project(p)
+    _command(sub, "status", "model, chunk count, staleness")
+
+    p = _command(sub, "verify", "check stored citations still point at the right text")
     p.add_argument("--all", action="store_true", help="every chunk, not a sample")
 
-    p = sub.add_parser("clear", help="delete this project's index")
-    _add_project(p)
+    p = _command(sub, "clear", "delete this project's index")
     p.add_argument("--yes", action="store_true", help="skip confirmation")
 
-    sub.add_parser("list", help="projects with a known index")
+    _command(sub, "list", "projects with a known index", project=False)
 
+    # Instance only: subparsers keep argparse's own help.
+    parser.format_help = lambda: render_help(sub.choices)
     return parser
 
 

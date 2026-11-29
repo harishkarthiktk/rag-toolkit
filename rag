@@ -36,7 +36,7 @@ export HF_HUB_DISABLE_IMPLICIT_TOKEN=1
 # or a model change, can still download.
 if [ -z "${HF_HUB_OFFLINE:-}" ]; then
   case "${1:-}" in
-    query|status|verify|list|clear) export HF_HUB_OFFLINE=1 ;;
+    query|eval|status|verify|list|clear) export HF_HUB_OFFLINE=1 ;;
   esac
 fi
 
